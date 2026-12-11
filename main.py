@@ -1,37 +1,47 @@
+# Minimum Spanning Tree Blitz solver.
+# Reads one graph from $MAKEFUN_INPUT_DIR/<id>.in (default /input) and writes
+# the exact MST total weight, or -1 when disconnected, to
+# $MAKEFUN_OUTPUT_DIR/<id>.out (default /output).
+# Kruskal + iterative union-find (path halving, union by size, no recursion).
+# Exact Python integers throughout; weights go up to 2**62 - 1 and the total
+# can exceed 2**63, so floats are never used.
+
 import os
 from operator import itemgetter
 
+INPUT_DIR = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+
+
 def main():
-    # The grader sets these; /input and /output are the defaults.
-    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    name = os.listdir(in_dir)[0]
-    with open(os.path.join(in_dir, name), "rb") as f:
+    in_name = os.listdir(INPUT_DIR)[0]
+    in_path = os.path.join(INPUT_DIR, in_name)
+    stem = in_name[:-3] if in_name.endswith(".in") else in_name
+    out_path = os.path.join(OUTPUT_DIR, stem + ".out")
+
+    with open(in_path, "rb") as f:
         data = f.read()
-    # First token is n. A single vertex is connected: MST weight 0.
-    j = data.find(b" ")
-    if j < 0:
-        j = data.find(b"\n")
-    n = int(data[:j])
+
+    it = map(int, data.split())
+    n = next(it)
+    m = next(it)
+
     if n == 1:
-        ans = 0
+        answer = 0
     else:
-        # Lazy int stream: no materialised list of all ints. The same
-        # iterator feeds zip three at a time, giving (u, v, w) triples
-        # in file order; sort by weight with a C key function.
-        it = map(int, data.split())
-        next(it)
-        next(it)
-        edges = list(zip(it, it, it))
+        # Lazy triples from the single shared iterator: no 300k-int list is
+        # ever materialised; each edge is one (u, v, w) tuple.
+        edges = [(u, v, w) for u, v, w in zip(it, it, it)]
         edges.sort(key=itemgetter(2))
-        # Iterative union-find: path halving + union by size. No
-        # recursion, so long chains cannot hit the recursion limit.
+
         parent = list(range(n))
         size = [1] * n
         total = 0
         taken = 0
         need = n - 1
+
         for u, v, w in edges:
+            # Inline find with path halving (no function call per edge).
             while parent[u] != u:
                 parent[u] = parent[parent[u]]
                 u = parent[u]
@@ -47,11 +57,13 @@ def main():
                 taken += 1
                 if taken == need:
                     break
-        ans = total if taken == need else -1
-    os.makedirs(out_dir, exist_ok=True)
-    out_name = name[:-3] + ".out" if name.endswith(".in") else name + ".out"
-    with open(os.path.join(out_dir, out_name), "w") as f:
-        f.write(str(ans))
+
+        answer = total if taken == need else -1
+
+    with open(out_path, "w") as f:
+        f.write(str(answer))
         f.write("\n")
 
-main()
+
+if __name__ == "__main__":
+    main()
